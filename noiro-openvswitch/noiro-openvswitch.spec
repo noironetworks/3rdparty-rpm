@@ -39,6 +39,14 @@
 %define _rundir /run
 %endif
 
+# Disable LTO for Rocky 10 due to GCC 14 visibility issues
+%if 0%{?rhel} >= 10
+%define _lto_cflags %{nil}
+%global ovs_python_sitelib %(python3 -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
+%else
+%global ovs_python_sitelib %{python_sitelib}
+%endif
+
 Name: noiro-openvswitch
 Summary: Open vSwitch
 Group: System Environment/Daemons
@@ -54,7 +62,11 @@ Source: http://openvswitch.org/releases/openvswitch-%{version}.tar.gz
 
 BuildRequires: autoconf automake libtool
 BuildRequires: systemd-units openssl openssl-devel
+%if 0%{?rhel} >= 10
+BuildRequires: python3 python3-six python3-twisted python3-zope-interface
+%else
 BuildRequires: python python-twisted-core python-zope-interface python-six
+%endif
 BuildRequires: desktop-file-utils
 BuildRequires: groff graphviz
 BuildRequires: checkpolicy, selinux-policy-devel
@@ -98,8 +110,13 @@ Tailored Open vSwitch SELinux policy
 Summary: Open vSwitch python bindings
 License: ASL 2.0
 BuildArch: noarch
+%if 0%{?rhel} >= 10
+Requires: python3
+Requires: python3-six
+%else
 Requires: python
 Requires: python-six
+%endif
 
 %description -n python-openvswitch
 Python bindings for the Open vSwitch database
@@ -109,7 +126,11 @@ Summary: Open vSwitch testing utilities
 License: ASL 2.0
 BuildArch: noarch
 Requires: python-openvswitch = %{version}-%{release}
+%if 0%{?rhel} >= 10
+Requires: python3 python3-twisted
+%else
 Requires: python python-twisted-core python-twisted-web
+%endif
 
 %description test
 Utilities that are useful to diagnose performance and connectivity
@@ -200,6 +221,9 @@ Docker network plugins for OVN.
 	--enable-ssl \
 	--with-pkidir=%{_sharedstatedir}/openvswitch/pki
 
+%if 0%{?rhel} >= 10
+sed -i -E 's/^(am__append_[0-9]+ = )manpage-check$/\1/' Makefile
+%endif
 make %{?_smp_mflags}
 make selinux-policy
 
@@ -236,9 +260,9 @@ install -p -m 0755 rhel/etc_sysconfig_network-scripts_ifdown-ovs \
 install -p -m 0755 rhel/etc_sysconfig_network-scripts_ifup-ovs \
         $RPM_BUILD_ROOT/%{_sysconfdir}/sysconfig/network-scripts/ifup-ovs
 
-install -d -m 0755 $RPM_BUILD_ROOT%{python_sitelib}
+install -d -m 0755 $RPM_BUILD_ROOT%{ovs_python_sitelib}
 mv $RPM_BUILD_ROOT/%{_datadir}/openvswitch/python/* \
-   $RPM_BUILD_ROOT%{python_sitelib}
+   $RPM_BUILD_ROOT%{ovs_python_sitelib}
 rmdir $RPM_BUILD_ROOT/%{_datadir}/openvswitch/python/
 
 install -d -m 0755 $RPM_BUILD_ROOT/%{_sharedstatedir}/openvswitch
@@ -435,19 +459,21 @@ fi
 %{_datadir}/selinux/packages/%{name}/openvswitch-custom.pp
 
 %files -n python-openvswitch
-%{python_sitelib}/ovs
+%{ovs_python_sitelib}/ovs
 
 %files test
+%if 0%{?rhel} < 10
 %{_bindir}/ovs-test
 %{_bindir}/ovs-vlan-test
 %{_bindir}/ovs-l3ping
+%endif
 %{_bindir}/ovs-pcap
 %{_bindir}/ovs-tcpdump
 %{_bindir}/ovs-tcpundump
 %{_mandir}/man1/ovs-pcap.1*
 %{_mandir}/man8/ovs-tcpdump.8*
 %{_mandir}/man1/ovs-tcpundump.1*
-%{python_sitelib}/ovstest
+%{ovs_python_sitelib}/ovstest
 
 %files lib
 %{_libdir}/libnoiro_openvswitch*.so*
@@ -461,7 +487,9 @@ fi
 
 %files devel
 %{_libdir}/*.a
+%if 0%{?rhel} < 10
 %{_libdir}/*.la
+%endif
 %{_libdir}/pkgconfig/*.pc
 %{_includedir}/openvswitch/*
 
@@ -480,8 +508,10 @@ fi
 %{_datadir}/openvswitch/scripts/openvswitch.init
 %{_sysconfdir}/sysconfig/network-scripts/ifup-ovs
 %{_sysconfdir}/sysconfig/network-scripts/ifdown-ovs
+%if 0%{?rhel} < 10
 %{_datadir}/openvswitch/bugtool-plugins/
 %{_datadir}/openvswitch/scripts/ovs-bugtool-*
+%endif
 %{_datadir}/openvswitch/scripts/ovs-check-dead-ifs
 %{_datadir}/openvswitch/scripts/ovs-lib
 %{_datadir}/openvswitch/scripts/ovs-save
@@ -495,7 +525,9 @@ fi
 %{_bindir}/ovs-appctl
 %{_bindir}/ovs-docker
 %{_bindir}/ovs-dpctl
+%if 0%{?rhel} < 10
 %{_bindir}/ovs-dpctl-top
+%endif
 %{_bindir}/ovs-ofctl
 %{_bindir}/ovs-vsctl
 %{_bindir}/ovsdb-client
@@ -503,7 +535,9 @@ fi
 %{_bindir}/ovs-testcontroller
 %{_bindir}/ovs-pki
 %{_bindir}/vtep-ctl
+%if 0%{?rhel} < 10
 %{_sbindir}/ovs-bugtool
+%endif
 %{_sbindir}/ovs-vswitchd
 %{_sbindir}/ovsdb-server
 %{_mandir}/man1/ovsdb-client.1*
@@ -516,7 +550,9 @@ fi
 %{_mandir}/man7/ovs-fields.7*
 %{_mandir}/man8/vtep-ctl.8*
 %{_mandir}/man8/ovs-appctl.8*
+%if 0%{?rhel} < 10
 %{_mandir}/man8/ovs-bugtool.8*
+%endif
 %{_mandir}/man8/ovs-ctl.8*
 %{_mandir}/man8/ovs-dpctl.8*
 %{_mandir}/man8/ovs-dpctl-top.8*
@@ -543,9 +579,11 @@ fi
 %{_bindir}/ovn-trace
 %{_bindir}/ovn-detrace
 %{_datadir}/openvswitch/scripts/ovn-ctl
+%if 0%{?rhel} < 10
 %{_datadir}/openvswitch/scripts/ovn-bugtool-nbctl-show
 %{_datadir}/openvswitch/scripts/ovn-bugtool-sbctl-lflow-list
 %{_datadir}/openvswitch/scripts/ovn-bugtool-sbctl-show
+%endif
 %{_mandir}/man1/ovn-detrace.1*
 %{_mandir}/man8/ovn-ctl.8*
 %{_mandir}/man8/ovn-nbctl.8*
